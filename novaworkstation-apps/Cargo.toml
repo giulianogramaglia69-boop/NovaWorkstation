@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/novaworkstation-common",
+    "crates/novaworkstation-setup",
+    "crates/novaworkstation-updates",
+    "crates/novaworkstation-snapshots",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+authors = ["Giuliano Gramaglia"]

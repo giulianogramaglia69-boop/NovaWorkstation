@@ -1,0 +1,17 @@
+# Build Rust
+target/
+# Build ISO / overlay
+output/
+overlay.tar.gz
+SHA256SUMS
+*.iso
+*.qcow2
+# VM scratch disks
+*.raw
+# Python
+__pycache__/
+*.pyc
+.venv/
+# Editor / OS
+.DS_Store
+*~

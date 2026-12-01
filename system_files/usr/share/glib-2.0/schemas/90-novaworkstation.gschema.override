@@ -1,0 +1,9 @@
+# Nova Workstation defaults: Nova Workstation wallpaper on the desktop and the lock screen.
+# Compiled into gschemas.compiled by the kickstart %post (branding step).
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/novaworkstation/novaworkstation-dark.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/novaworkstation/novaworkstation-dark.jpg'
+picture-options='zoom'
+[org.gnome.desktop.screensaver]
+picture-uri='file:///usr/share/backgrounds/novaworkstation/novaworkstation-dark.jpg'
+picture-options='zoom'

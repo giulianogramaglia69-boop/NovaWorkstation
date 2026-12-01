@@ -1,0 +1,6 @@
+# Nova Workstation — logo on the GDM login screen.
+# The login-screen *background* cannot be set via dconf (GNOME 48+ removed
+# the option); it is patched into the GNOME Shell theme gresource by
+# the kickstart %post (branding step) instead.
+[org.gnome.login-screen]
+logo='/usr/share/pixmaps/novaworkstation-logo.png'

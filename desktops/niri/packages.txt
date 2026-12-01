@@ -1,0 +1,23 @@
+# novaworkstation-niri — packages from the official Fedora repos.
+# Dux Shell (dms, quickshell, matugen) comes from the duxlabs/dms COPR
+# (see the kickstart %post section), not from this list.
+# Note: the former image build ran dnf with install_weak_deps=0, so the
+# weak dependencies of the `niri` package (alacritty, fuzzel, swaylock,
+# waybar, ...) are listed explicitly here instead of relying on them.
+# In the kickstart build dnf installs weak deps by default, so these
+# explicit entries are redundant but harmless.
+# One package per line; lines starting with # are comments.
+niri
+alacritty
+fuzzel
+swaylock
+swaybg
+waybar
+gnome-software
+xdg-desktop-portal-gnome
+xdg-desktop-portal-gtk
+xwayland-satellite
+pipewire
+wireplumber
+lxpolkit
+gnome-keyring

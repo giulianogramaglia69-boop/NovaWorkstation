@@ -1,0 +1,4 @@
+# novaworkstation-gnome — extra packages beyond the Fedora Workstation 45 base (GNOME 51).
+# They become %packages of the novaworkstation-gnome kickstart.
+# One package per line; lines starting with # are comments.
+gnome-tweaks

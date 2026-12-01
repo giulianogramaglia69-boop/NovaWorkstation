@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NovaAI
+Comment=Assistente AI di Nova Workstation
+Exec=nova-ai
+Icon=novaworkstation-logo
+Terminal=false
+Categories=Utility;
+StartupWMClass=org.novaworkstation.NovaAI

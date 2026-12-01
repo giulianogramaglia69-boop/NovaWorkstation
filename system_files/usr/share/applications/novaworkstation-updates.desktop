@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Aggiornamenti Nova Workstation
+Comment=Aggiornamenti di sistema e cambio desktop
+Exec=novaworkstation-updates
+Icon=novaworkstation-logo
+Terminal=false
+Categories=Settings;System;
+StartupWMClass=org.novaworkstation.Updates

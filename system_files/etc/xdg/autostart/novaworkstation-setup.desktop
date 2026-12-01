@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Configurazione Nova Workstation
+Comment=Benvenuto e pacchetti opzionali: codec multimediali, gaming, sviluppo
+Exec=novaworkstation-setup --first-run
+Icon=novaworkstation-logo
+Terminal=false
+Categories=Settings;System;
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Snapshot Nova Workstation
+Comment=Snapshot di sistema: crea, proteggi o ripristina uno snapshot
+Exec=novaworkstation-snapshots
+Icon=novaworkstation-logo
+Terminal=false
+Categories=Settings;System;
+StartupWMClass=org.novaworkstation.Snapshots
