@@ -1,0 +1,211 @@
+# Nova Workstation — build delle ISO con livemedia-creator (lorax).
+#
+# Tre job:
+#   rust    compila NovaAI e le tre app di sistema (nova-ai/ e
+#           novaworkstation-apps/ in questo repo) e pubblica i binari
+#           come artifact.
+#   iso     per ognuno dei 5 desktop: crea l'overlay tarball, serve
+#           output/ via HTTP locale sulla porta 8000 e lancia
+#           livemedia-creator in un container fedora:45 privilegiato
+#           (--no-virt: il %post deve raggiungere localhost:8000, e
+#           con la VM di default localhost sarebbe la VM, non l'host
+#           che serve il tarball). Carica ISO + SHA256SUMS come
+#           artifact (retention 30 giorni).
+#   release solo su tag v*: carica ISO + checksum nella GitHub Release.
+#
+# Niente immagini container, niente firma keyless: la verifica delle
+# ISO è lo SHA256SUMS pubblicato con ogni artifact/release.
+# RISCHIO NOTO: GitHub Release ha un limite di 2 GB per singolo file.
+# Se una ISO lo supera, il job release fallisce: serve un altro
+# hosting (o ISO più piccole) — vedi README.
+#
+# Tempi: ogni ISO scarica tutti i pacchetti e crea uno squashfs; i job
+# iso sono lenti per natura (timeout 360 min, il massimo per i runner
+# ospitati da GitHub).
+
+name: Build ISOs
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FEDORA_MAJOR_VERSION: "45"
+
+jobs:
+  rust:
+    name: Build Rust binaries (NovaAI + system apps)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install GTK/libadwaita build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev libadwaita-1-dev libsecret-1-dev \
+            libasound2-dev libssl-dev pkg-config unzip
+
+      - name: Download libvosk (wake word, optional)
+        id: vosk
+        run: |
+          mkdir -p build-deps
+          VOSK_VERSION="0.3.45"
+          VOSK_URL="https://github.com/alphacep/vosk-api/releases/download/v${VOSK_VERSION}/vosk-linux-x86_64-${VOSK_VERSION}.zip"
+          if curl -fsSL -o /tmp/vosk.zip "${VOSK_URL}" \
+              && python3 -c "import zipfile; zipfile.ZipFile('/tmp/vosk.zip').extractall('/tmp/vosk')" \
+              && [[ -f "/tmp/vosk/vosk-linux-x86_64-${VOSK_VERSION}/libvosk.so" ]]; then
+            cp "/tmp/vosk/vosk-linux-x86_64-${VOSK_VERSION}/libvosk.so" build-deps/libvosk.so
+            echo "wakeword=on" >> "${GITHUB_OUTPUT}"
+            echo "libvosk ${VOSK_VERSION} downloaded — wake word enabled"
+          else
+            echo "wakeword=off" >> "${GITHUB_OUTPUT}"
+            echo "::warning::libvosk download failed — NovaAI will be built WITHOUT the wake-word feature"
+          fi
+
+      - name: Build NovaAI
+        run: |
+          if [[ "${{ steps.vosk.outputs.wakeword }}" == "on" ]]; then
+            RUSTFLAGS="-L ${PWD}/build-deps" cargo build --release --locked --manifest-path nova-ai/Cargo.toml
+          else
+            cargo build --release --locked --manifest-path nova-ai/Cargo.toml --no-default-features
+          fi
+
+      - name: Test NovaAI (lib)
+        run: cargo test --lib --locked --manifest-path nova-ai/Cargo.toml
+
+      - name: Build system apps
+        run: cargo build --release --locked --manifest-path novaworkstation-apps/Cargo.toml
+
+      - name: Test system apps (lib)
+        run: cargo test --lib --locked --manifest-path novaworkstation-apps/Cargo.toml
+
+      - name: Stage binaries for the ISO job
+        run: |
+          mkdir -p dist/bin
+          cp nova-ai/target/release/nova-ai dist/bin/nova-ai
+          cp novaworkstation-apps/target/release/novaworkstation-setup dist/bin/
+          cp novaworkstation-apps/target/release/novaworkstation-updates dist/bin/
+          cp novaworkstation-apps/target/release/novaworkstation-snapshots dist/bin/
+          [[ -f build-deps/libvosk.so ]] && cp build-deps/libvosk.so dist/ || true
+          ls -la dist/bin/ dist/
+
+      - name: Upload Rust binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-binaries
+          path: dist/
+          retention-days: 7
+
+  iso:
+    name: Build ISO (${{ matrix.de }})
+    needs: rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        de: [gnome, cosmic, hyprland, mangowc, niri]
+    container:
+      image: fedora:45
+      options: --privileged --network=host
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Rust binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: rust-binaries
+          path: dist/
+
+      - name: Place binaries where make-overlay-tarball.sh expects them
+        run: |
+          mkdir -p nova-ai/target/release novaworkstation-apps/target/release build-deps
+          cp dist/bin/nova-ai nova-ai/target/release/nova-ai
+          cp dist/bin/novaworkstation-setup novaworkstation-apps/target/release/
+          cp dist/bin/novaworkstation-updates novaworkstation-apps/target/release/
+          cp dist/bin/novaworkstation-snapshots novaworkstation-apps/target/release/
+          [[ -f dist/libvosk.so ]] && cp dist/libvosk.so build-deps/libvosk.so || echo "no libvosk.so in artifact (wake word off)"
+
+      - name: Build overlay tarball
+        run: bash scripts/make-overlay-tarball.sh
+
+      - name: Install lorax + git
+        run: dnf install -y lorax git
+
+      - name: Serve the overlay over local HTTP (port 8000)
+        run: |
+          nohup python3 -m http.server 8000 --directory output >/tmp/http-server.log 2>&1 &
+          sleep 2
+          curl -fsSI http://localhost:8000/overlay.tar.gz
+
+      - name: Build live ISO with livemedia-creator
+        run: |
+          ISO_DATE="$(date +%Y%m%d)"
+          ISO_NAME="novaworkstation-${{ matrix.de }}-45-${ISO_DATE}.iso"
+          echo "ISO_NAME=${ISO_NAME}" >> "${GITHUB_ENV}"
+          livemedia-creator --no-virt --make-iso --iso-only \
+            --ks "kickstart/novaworkstation-${{ matrix.de }}.ks" \
+            --iso-name "${ISO_NAME}" \
+            --project "Nova Workstation" \
+            --volid "Nova-Workstation-45-${{ matrix.de }}" \
+            --releasever "${FEDORA_MAJOR_VERSION}" \
+            --resultdir "output/${{ matrix.de }}"
+
+      - name: Checksum the ISO
+        run: |
+          ( cd "output/${{ matrix.de }}" && sha256sum *.iso > SHA256SUMS )
+          ls -lh "output/${{ matrix.de }}/"
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso-${{ matrix.de }}
+          path: |
+            output/${{ matrix.de }}/*.iso
+            output/${{ matrix.de }}/SHA256SUMS
+          retention-days: 30
+
+  release:
+    name: Publish ISOs to GitHub Release
+    needs: iso
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Download all ISO artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: iso-*
+          path: release/
+          merge-multiple: true
+
+      - name: List release files
+        run: |
+          ls -lh release/
+          cat release/*/SHA256SUMS 2>/dev/null || cat release/SHA256SUMS
+
+      - name: Upload ISOs to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/**/*.iso
+            release/**/SHA256SUMS
+          fail_on_unmatched_files: true
