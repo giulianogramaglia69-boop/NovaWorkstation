@@ -59,6 +59,26 @@ jobs:
             libgtk-4-dev libadwaita-1-dev libsecret-1-dev \
             libasound2-dev libssl-dev pkg-config unzip
 
+      # gtk4-layer-shell NON è pacchettizzato su Ubuntu 24.04
+      # (libgtk4-layer-shell-dev esiste solo da Ubuntu 25.04): va
+      # compilato da sorgente, come fanno Ghostty e Hibiki in CI.
+      # Serve a gtk4-layer-shell-sys (nova-ai-ui, tab ancorata in
+      # basso a destra): senza il .pc, la sua build script fallisce
+      # e cargo esce con 101 — è la causa del run fallito ab357ce.
+      - name: Build gtk4-layer-shell from source (not packaged on Ubuntu 24.04)
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            meson ninja-build libwayland-dev wayland-protocols
+          curl -fsSL -o /tmp/gtk4-layer-shell.tar.gz \
+            https://github.com/wmww/gtk4-layer-shell/archive/refs/tags/v1.3.0.tar.gz
+          tar xzf /tmp/gtk4-layer-shell.tar.gz -C /tmp
+          meson setup /tmp/gtk4-layer-shell-1.3.0/build /tmp/gtk4-layer-shell-1.3.0 \
+            -Dintrospection=false -Dvapi=false
+          ninja -C /tmp/gtk4-layer-shell-1.3.0/build
+          sudo ninja -C /tmp/gtk4-layer-shell-1.3.0/build install
+          sudo ldconfig
+          pkg-config --modversion gtk4-layer-shell-0
+
       - name: Download libvosk (wake word, optional)
         id: vosk
         run: |
