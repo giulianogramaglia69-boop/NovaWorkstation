@@ -55,12 +55,15 @@ services --enabled=NetworkManager
 # grim (screenshot NovaAI), flatpak, firefox (browser headless NovaAI
 # via WebDriver), bubblewrap (sandbox bwrap NovaAI), upower (batteria,
 # watcher NovaAI), libnotify (notify-send), lxpolkit (agente polkit:
-# GNOME ce l'ha in gnome-shell, COSMIC e i tiling no).
+# GNOME ce l'ha in gnome-shell, COSMIC e i tiling no), gtk4-layer-shell
+# (libreria runtime di NovaAI: il tab usa gtk4-layer-shell, senza di
+# essa il binario non parte sulla ISO).
 just
 fastfetch
 brightnessctl
 pipewire-utils
 libsecret
+gtk4-layer-shell
 distrobox
 grim
 flatpak
