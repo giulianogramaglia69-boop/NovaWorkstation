@@ -148,7 +148,12 @@ jobs:
         de: [gnome, cosmic, hyprland, mangowc, niri]
     container:
       image: fedora:45
-      options: --privileged --network=host
+      # --network=host NON usabile: il runner aggiunge la sua rete
+      # (github_network_...) e docker rifiuta due network-mode
+      # ("conflicting options", exit 125 — run #11). Non serve:
+      # http.server e livemedia-creator girano nello stesso
+      # container, quindi localhost:8000 funziona comunque.
+      options: --privileged
     steps:
       - uses: actions/checkout@v4
 
