@@ -107,7 +107,7 @@ jobs:
       - name: Test NovaAI (lib)
         run: |
           if [[ "${{ steps.vosk.outputs.wakeword }}" == "on" ]]; then
-            RUSTFLAGS="-L ${PWD}/build-deps" cargo test --lib --locked --manifest-path nova-ai/Cargo.toml
+            RUSTFLAGS="-L ${PWD}/build-deps" LD_LIBRARY_PATH="${PWD}/build-deps" cargo test --lib --locked --manifest-path nova-ai/Cargo.toml
           else
             cargo test --lib --locked --manifest-path nova-ai/Cargo.toml --no-default-features
           fi
